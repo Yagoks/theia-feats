@@ -119,7 +119,7 @@ function readPart(label) {
     return { kind: "spellcasting", label, test: a => Object.keys(a.spellcastingClasses ?? {}).length > 0 || (a.system.spells?.pact?.max ?? 0) > 0 };
   }
   if (/fighting style/i.test(label)) {
-    return { kind: "feat", label, test: a => a.items.some(i => i.type === "feat" && i.system.type?.subtype === "fightingStyle") };
+    return { kind: "feat", label, test: a => a.items.some(i => i.type === "feat" && ((i.system.type?.subtype === "fightingStyle") || /^fighting style\b(?!\s*:)/i.test(i.name))) };
   }
   if (/martial/i.test(label)) return { kind: "proficiency", label, test: a => a.system.traits?.weaponProf?.value?.has("mar") };
   if (/shield/i.test(label)) return { kind: "proficiency", label, test: a => a.system.traits?.armorProf?.value?.has("shl") };
