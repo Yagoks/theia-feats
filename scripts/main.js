@@ -81,7 +81,7 @@ const PREREQ_KINDS = { level: "Level", ability: "Ability score", lineage: "Linea
 const partsCache = new Map();
 function requirementParts(text) {
   if (partsCache.has(text)) return partsCache.get(text);
-  const rest = String(text ?? "").replace(/\d+(st|nd|rd|th)-level/ig, "");
+  const rest = String(text ?? "").replace(/\d+(st|nd|rd|th)[- ]level/ig, "");
   const parts = [];
   for (let raw of rest.split("+")) {
     raw = raw.trim().replace(/^[,\s]+|[,\s]+$/g, "");
@@ -251,7 +251,7 @@ class FeatPicker extends foundry.applications.api.ApplicationV2 {
     const entries = [];
     for (const pack of byPack.keys()) {
       const index = await pack.getIndex({ fields: INDEX_FIELDS });
-      for (const e of index.values()) if (this.pool.has(e.uuid) && !/^Ability Score Improvement/i.test(e.name)) entries.push(e);
+      for (const e of index.values()) if (this.pool.has(e.uuid)) entries.push(e); // the Ability Score Improvements too
     }
     return (this._list = entries.sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang)));
   }
@@ -423,7 +423,10 @@ Hooks.on("renderItemChoiceFlow", async (flow, element) => {
   const tick = (uuid, checked) => {
     const box = boxes().find(b => b.name === uuid);
     if (!box) return ui.notifications.warn("That option can't be selected in this step.");
-    if (checked && box.disabled) return ui.notifications.warn("No more options can be selected in this step: clear one first.");
+    // A second click before the step re-renders would add the option again, past the limit.
+    if (box.checked === checked) return;
+    const full = boxes().filter(b => b.checked).length >= (flow.counts?.max ?? Infinity);
+    if (checked && (box.disabled || full)) return ui.notifications.warn("No more options can be selected in this step: clear one first.");
     box.checked = checked;
     box.dispatchEvent(new Event("change", { bubbles: true }));
   };
