@@ -1079,38 +1079,11 @@ Hooks.on("deleteActiveEffect", effect => syncWhileEffects(effect.parent));
 
 /**
  * Rules a Theia class keeps in its own flags, so each class can be tuned from its item:
- * - flags.theia.hpAverage: hit points per level when the average is taken (Wizard: 5 instead of 4 for a d6);
  * - flags.theia.slotTable: { classLevel: { spellLevel: slots } } changes to the full-caster slots of a single-class
  *   character at those levels (Wizard: 19 = one 6th; 20 = two 6th and one 7th);
  * - flags.theia.spellBookRules: Spell Book class rules set when the class reaches a character (swapping, rituals,
  *   wizard spellbook).
  */
-const HP_AVERAGE = new WeakMap();
-const hpAverageOf = advancement => Number(advancement?.item?.flags?.theia?.hpAverage) || null;
-Hooks.once("setup", () => {
-  const HPA = CONFIG.DND5E.advancementTypes?.HitPoints?.documentClass;
-  if (!HPA) return;
-  const average = Object.getOwnPropertyDescriptor(HPA.prototype, "average")?.get;
-  Object.defineProperty(HPA.prototype, "average", { configurable: true, get() { return hpAverageOf(this) ?? average.call(this); } });
-  const staticValue = HPA.valueForLevel;
-  HPA.valueForLevel = function (data, hitDieValue, level) {
-    if ((data?.[level] === "avg") && HP_AVERAGE.has(data)) return HP_AVERAGE.get(data);
-    return staticValue.call(this, data, hitDieValue, level);
-  };
-  const valueForLevel = HPA.prototype.valueForLevel;
-  HPA.prototype.valueForLevel = function (level) {
-    const avg = hpAverageOf(this);
-    if (avg) HP_AVERAGE.set(this.value, avg);
-    return valueForLevel.call(this, level);
-  };
-  const apply = HPA.prototype.apply;
-  HPA.prototype.apply = function (level, data, options) {
-    const avg = hpAverageOf(this);
-    if (avg && data) HP_AVERAGE.set(data, avg);
-    return apply.call(this, level, data, options);
-  };
-});
-
 Hooks.on("dnd5e.prepareSpellSlots", (spells, actor, progression) => {
   const casters = Object.values(actor?.classes ?? {}).filter(c => (c.system.spellcasting?.progression ?? "none") !== "none");
   if (casters.length !== 1) return;
