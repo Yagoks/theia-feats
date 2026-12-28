@@ -781,10 +781,25 @@ for (const hook of ["createItem", "updateItem", "deleteItem"]) Hooks.on(hook, qu
 /* -------------------------------------------- */
 
 /**
- * Elemental Adept is chosen per damage type, and the Theia_Elemental_Adept macro reads the type from the feat's name,
- * "Elemental Adept (Fire)". When the feat is added under its bare name, its owner chooses the type.
+ * Elemental Adept is chosen per damage type. When the feat is added under its bare name, its owner chooses the type, and
+ * the feat is set up as Chris's Premades does it: dnd5e's own "ignore resistance" rule for spells, in an effect, and CAT's
+ * roll modifier that makes each damage die of that type count as at least 2.
  */
 const ELEMENTAL_TYPES = ["acid", "cold", "fire", "lightning", "thunder"];
+const IGNORE_RESISTANCE = "dnd5e.damage.ignore.resistance";
+const elementalAdeptChange = type => ({ key: "damage", type: IGNORE_RESISTANCE, value: type, phase: "initial", priority: 100,
+  conditions: JSON.stringify({ k: "item.school", o: "empty", v: false }) });
+const elementalAdeptModifier = type => [{ value: ["min2"], restrictions: {
+  DamageType: { value: [type], invert: false }, Type: { value: ["spell"], invert: false } } }];
+
+async function setElementalAdept(item, type, name) {
+  await item.update({ name, "flags.cat.alternateAttributes.RollModifier": elementalAdeptModifier(type) });
+  const data = { name, disabled: false, transfer: true, "system.changes": [elementalAdeptChange(type)] };
+  const effect = item.effects.find(e => (e.system?.changes ?? []).some(c => c.type === IGNORE_RESISTANCE));
+  if (effect) await effect.update(data);
+  else await item.createEmbeddedDocuments("ActiveEffect", [foundry.utils.expandObject({ ...data, img: item.img })]);
+}
+
 Hooks.on("createItem", async (item, options, userId) => {
   if ((userId !== game.user.id) || !(item.parent instanceof Actor) || (item.system.identifier !== "elemental-adept")) return;
   if (/\(\w+\)$/.test(item.name)) return;
@@ -798,7 +813,7 @@ Hooks.on("createItem", async (item, options, userId) => {
     buttons: types.map((t, i) => ({ action: t, label: label(t), default: i === 0 })),
     rejectClose: false
   });
-  if (type) await item.update({ name: `Elemental Adept (${label(type)})` });
+  if (type) await setElementalAdept(item, type, `Elemental Adept (${label(type)})`);
 });
 
 /* -------------------------------------------- */
